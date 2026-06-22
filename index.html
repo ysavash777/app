@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+<title>Escáner de inventario</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ============ VISTA 1: CARGA DEL MAESTRO ============ -->
+  <section id="view-loading" class="view active">
+    <div class="loading-mark">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+        <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+        <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+        <path d="M14 14h3v3h-3zM20 14v3M14 20h3"></path>
+      </svg>
+    </div>
+    <div class="spinner" id="loading-spinner"></div>
+    <div class="loading-text" id="loading-text">Cargando maestro de artículos…</div>
+    <div class="loading-error" id="loading-error" style="display:none;"></div>
+  </section>
+
+  <!-- ============ VISTA 2: LISTA DE MAPEOS ============ -->
+  <section id="view-mapeos" class="view">
+    <div class="topbar">
+      <div>
+        <h1>Mapeos</h1>
+        <div class="subtitle" id="mapeos-subtitle">—</div>
+      </div>
+      <button class="btn-primary" id="btn-nuevo-mapeo">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        Nuevo
+      </button>
+    </div>
+    <div class="content" id="mapeos-list"></div>
+  </section>
+
+  <!-- ============ VISTA 3: REGISTROS DE UN MAPEO ============ -->
+  <section id="view-scan" class="view">
+    <div class="topbar">
+      <button class="icon-btn" id="btn-back-mapeos" aria-label="Volver">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div>
+        <h1 id="scan-mapeo-nombre">Mapeo</h1>
+        <div class="subtitle"><span class="live-dot"></span> en vivo · <span id="scan-count">0</span> registros</div>
+      </div>
+    </div>
+    <div class="content" id="registros-list"></div>
+    <button class="fab" id="btn-abrir-scanner" aria-label="Escanear">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
+        <line x1="7" y1="12" x2="17" y2="12"/>
+      </svg>
+    </button>
+  </section>
+
+</div>
+
+<!-- ============ OVERLAY: CÁMARA / ESCANEO ============ -->
+<div id="scan-overlay">
+  <video id="scan-video" muted playsinline autoplay></video>
+
+  <div class="scan-topbar">
+    <button class="icon-btn" id="btn-cerrar-scanner" aria-label="Cerrar">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <span class="label" id="scan-mapeo-label">Mapeo</span>
+    <span style="width:40px;"></span>
+  </div>
+
+  <div class="scan-frame" id="scan-frame">
+    <span class="corner tl"></span><span class="corner tr"></span>
+    <span class="corner bl"></span><span class="corner br"></span>
+    <span class="scan-line"></span>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="sheet" id="sheet">
+    <div class="sheet-ref" id="sheet-ref">REFERENCIA</div>
+    <div class="sheet-desc" id="sheet-desc">Descripción del artículo</div>
+    <div class="qty-control">
+      <button id="qty-minus" type="button">−</button>
+      <input id="qty-input" type="number" inputmode="numeric" min="1" value="1" />
+      <button id="qty-plus" type="button">+</button>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn-ghost" id="btn-cancelar-item">Cancelar</button>
+      <button class="btn-confirm" id="btn-confirmar-item">Agregar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: NUEVO MAPEO ============ -->
+<div class="modal-backdrop" id="modal-nuevo-mapeo">
+  <div class="modal-card">
+    <h2>Nuevo mapeo</h2>
+    <input type="text" id="input-nombre-mapeo" placeholder="Nombre del mapeo" maxlength="60" />
+    <div class="modal-actions">
+      <button class="btn-ghost" id="btn-cancelar-mapeo">Cancelar</button>
+      <button class="btn-confirm" id="btn-crear-mapeo">Crear</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ LIBRERÍAS ============ -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.20.0"></script>
+
+<!-- ============ APP ============ -->
+<script src="./js/config.js"></script>
+<script src="./js/xlsx-loader.js"></script>
+<script src="./js/supabase-client.js"></script>
+<script src="./js/scanner.js"></script>
+<script src="./js/app.js"></script>
+</body>
+</html>
